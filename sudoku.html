@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>סודוקו</title>
+<style>
+  :root { --ink:#1f3a6b; --user:#2f6fd0; --thin:#b5c3d9; --bg:#f4f1ea; --cell:#fffdf8; --sel:#ffe9a8;
+          --area:#eaf0f8; --same:#d7e4fb; --diag:#f3ecfa; --err:#d62828; --ok:#2a9d4b; --yel:#8e44ad; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font-family:"Segoe UI",Arial,sans-serif; background:var(--bg); color:var(--ink);
+         display:flex; flex-direction:column; align-items:center; padding:16px 10px 32px; }
+  h1 { margin:4px 0 14px; font-size:1.6rem; }
+  .W { width:min(94vw,460px); }
+  .wrap { position:relative; }
+  .grid { direction:ltr; display:grid; grid-template-columns:repeat(9,minmax(0,1fr)); grid-template-rows:repeat(9,minmax(0,1fr));
+          width:100%; aspect-ratio:1; border:3px solid var(--ink); background:var(--cell); user-select:none; }
+  .cell { position:relative; display:flex; align-items:center; justify-content:center; min-width:0; min-height:0; overflow:hidden;
+          font-size:clamp(1.05rem,5.6vw,1.75rem); line-height:1; cursor:pointer; border:1px solid var(--thin); background:var(--cell); }
+  .cell.dg { background:var(--diag); }
+  .cell.area { background:var(--area); }
+  .cell.same { background:var(--same); }
+  .cell.sel { background:var(--sel); }
+  .cell .v { line-height:1; font-weight:500; color:var(--user); }
+  .cell.given .v { font-weight:700; color:var(--ink); }
+  .cell.err .v, .cell.wrong .v { color:var(--err); }
+  .cell.c3 { border-right:3px solid var(--ink); } .cell.r3 { border-bottom:3px solid var(--ink); }
+  .notes { position:absolute; left:0; right:0; display:flex; justify-content:center; gap:0; letter-spacing:-.02em;
+           font-size:clamp(.42rem,2vw,.62rem); font-weight:700; line-height:1; pointer-events:none; direction:ltr; transform:translateY(-50%); }
+  .notes.nr { top:24%; color:var(--err); } .notes.ny { top:52%; color:var(--yel); } .notes.ng { top:80%; color:var(--ok); }
+  .cell .ic { position:absolute; top:1px; right:1px; display:flex; gap:1px; align-items:center; line-height:1; pointer-events:none; }
+  .cell .ic .bulb { font-size:clamp(.45rem,2vw,.65rem); }
+  .cell .ic .x { font-size:clamp(.5rem,2.3vw,.7rem); font-weight:900; color:var(--err); }
+  .done { position:absolute; inset:0; display:none; align-items:center; justify-content:center; pointer-events:none; }
+  .done.show { display:flex; }
+  .done span { font-size:min(55vw,240px); color:var(--ok); font-weight:900; text-shadow:0 2px 12px rgba(255,255,255,.9); animation:pop .4s ease-out; }
+  @keyframes pop { from { transform:scale(.3); opacity:0 } to { transform:scale(1); opacity:1 } }
+  .marks { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-top:14px; }
+  .marks button { font-size:1.5rem; font-weight:900; padding:4px 0; border-radius:10px; cursor:pointer; background:#fff; border:3px solid currentColor; }
+  .marks #mR { color:var(--err); } .marks #mY { color:var(--yel); } .marks #mG { color:var(--ok); }
+  .marks button.on { color:#fff !important; }
+  .marks #mR.on { background:var(--err); border-color:var(--err); }
+  .marks #mY.on { background:var(--yel); border-color:var(--yel); }
+  .marks #mG.on { background:var(--ok); border-color:var(--ok); }
+  .pad { direction:ltr; display:grid; grid-template-columns:repeat(9,1fr); gap:5px; margin-top:8px; }
+  .pad button { font-size:1.35rem; font-weight:700; padding:10px 0; border-radius:9px; background:var(--ink); color:#fff;
+                border:3px solid var(--ink); cursor:pointer; }
+  .pad.note-r { --nc:var(--err); } .pad.note-y { --nc:var(--yel); } .pad.note-g { --nc:var(--ok); }
+  .pad[class*="note-"] button { background:#fff; color:var(--nc); border-color:var(--nc); }
+  .pad[class*="note-"] button.on { background:var(--nc); color:#fff; }
+  .pad button.full { opacity:.35; }
+  button:active { transform:scale(.96); }
+  .tools { display:grid; grid-template-columns:1fr 1fr 1fr 3.2rem; gap:8px; margin-top:8px; }
+  .tools button { font-size:1rem; font-weight:700; padding:11px 0; border:none; border-radius:10px; background:#6b7f9e; color:#fff; cursor:pointer; }
+  .tools #undo { padding:0; display:flex; align-items:center; justify-content:center; }
+  .tools #undo:disabled { opacity:.35; cursor:default; transform:none; }
+  .levels { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:8px; }
+  .levels button { font-size:.9rem; font-weight:700; padding:7px 0; border-radius:10px; cursor:pointer; background:#fff; color:var(--ink); border:2px solid var(--ink); line-height:1.25; }
+  .levels button.on { background:var(--ink); color:#fff; }
+  .hist { display:grid; grid-template-columns:1fr auto 1fr; gap:8px; align-items:center; margin-top:8px; }
+  .hist button { font-size:1rem; font-weight:700; padding:8px 0; border-radius:10px; cursor:pointer; background:#fff; color:var(--ink); border:2px solid var(--ink); }
+  .hist button:disabled { opacity:.35; cursor:default; }
+  .hist span { font-size:.85rem; font-weight:700; min-width:5.5em; text-align:center; }
+  .msg { margin-top:12px; min-height:1.4em; font-weight:700; color:var(--ok); text-align:center; }
+  details { margin-top:10px; font-size:.9rem; line-height:1.5; }
+  summary { cursor:pointer; font-weight:700; }
+  .tools button { position:relative; overflow:hidden; }
+  .tools button.armed { background:#e67e22 !important; box-shadow:0 0 0 3px #f5b041; animation:pulse .6s ease-in-out infinite alternate; }
+  .tools button.armed::after { content:''; position:absolute; right:0; bottom:0; height:4px; width:100%; background:rgba(255,255,255,.9); animation:drain 10s linear forwards; }
+  @keyframes drain { from { width:100% } to { width:0 } }
+  @keyframes pulse { from { filter:brightness(1) } to { filter:brightness(1.2) } }
+</style>
+</head>
+<body>
+<h1>סודוקו</h1>
+
+<div class="wrap W">
+  <div class="grid" id="grid"></div>
+  <div class="done" id="done"><span>✓</span></div>
+</div>
+
+<div class="marks W">
+  <button id="mR" title="ניחוש אדום">?</button>
+  <button id="mY" title="ניחוש סגול">?</button>
+  <button id="mG" title="ניחוש ירוק">?</button>
+</div>
+<div class="pad W" id="pad"></div>
+<div class="tools W">
+  <button id="erase">מחק משבצת</button>
+  <button id="reset">נקה הכול</button>
+  <button id="hint">💡 רמז</button>
+  <button id="undo" title="בטל מחיקה" aria-label="בטל מחיקה"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"/></svg></button>
+</div>
+<div class="levels W">
+  <button data-l="easy">🎲 לוח חדש<br>קל</button>
+  <button data-l="medium">🎲 לוח חדש<br>בינוני</button>
+  <button data-l="hard">🎲 לוח חדש<br>קשה</button>
+  <button data-l="diag">🎲 לוח חדש<br>אלכסון</button>
+</div>
+<div class="hist W">
+  <button id="prev">→ לוח קודם</button>
+  <span id="pos"></span>
+  <button id="next">לוח הבא ←</button>
+</div>
+<div class="msg W" id="msg"></div>
+
+<details class="W">
+  <summary>חוקי המשחק</summary>
+  <p>יש למלא את הלוח בספרות 1 עד 9, כך שבכל שורה, בכל טור ובכל ריבוע 3×3 תופיע כל ספרה פעם אחת בדיוק.</p>
+  <p>בסודוקו אלכסון (המשבצות הצבועות בסגול בהיר) גם בכל אחד משני האלכסונים הראשיים תופיע כל ספרה פעם אחת.</p>
+  <p>ספרות כהות ומודגשות הן נתוני הפתיחה ואי אפשר לשנות אותן. ספרה שמתנגשת עם ספרה אחרת נצבעת באדום.</p>
+  <p>כפתורי ה-? (אדום, סגול וירוק) מיועדים לניחושי ביניים: בוחרים צבע, ואז לחיצה על ספרה כותבת אותה בקטן במשבצת (אדום למעלה, סגול באמצע, ירוק למטה). לחיצה נוספת מוחקת אותה. ניחושים לא נבדקים.</p>
+  <p>💡 רמז: אם יש ספרה שגויה היא תסומן ב-✕. אם הכול נכון – תתגלה ספרה נכונה אחת, שננעלת ולא ניתן למחוק אותה.</p>
+</details>
+
+<script>
+const N=9;
+const LEVELS = { easy:{clues:40,diag:false}, medium:{clues:32,diag:false}, hard:{clues:25,diag:false}, diag:{clues:28,diag:true} };
+const empty = () => Array.from({length:N},()=>Array(N).fill(0));
+const emptyNotes = () => Array.from({length:N},()=>Array.from({length:N},()=>({r:[],y:[],g:[]})));
+const rnd = n => Math.floor(Math.random()*n);
+const shuffle = a => { for (let i=a.length-1;i>0;i--){ const j=rnd(i+1); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+const box = (r,c) => Math.floor(r/3)*3+Math.floor(c/3);
+const onD1 = (r,c) => r===c, onD2 = (r,c) => r+c===N-1;
+
+// ---------- solver (bitmasks, most-constrained cell first) ----------
+function solve(grid, diag, limit, randomize){
+  const g=grid.map(r=>r.slice());
+  const R=Array(9).fill(0), C=Array(9).fill(0), B=Array(9).fill(0), D=[0,0];
+  for (let r=0;r<9;r++) for (let c=0;c<9;c++){ const v=g[r][c]; if(!v) continue; const m=1<<v;
+    if ((R[r]|C[c]|B[box(r,c)])&m) return {count:0}; R[r]|=m; C[c]|=m; B[box(r,c)]|=m;
+    if (diag){ if(onD1(r,c)){ if(D[0]&m) return {count:0}; D[0]|=m; } if(onD2(r,c)){ if(D[1]&m) return {count:0}; D[1]|=m; } } }
+  let count=0, first=null;
+  function used(r,c){ let u=R[r]|C[c]|B[box(r,c)]; if(diag){ if(onD1(r,c)) u|=D[0]; if(onD2(r,c)) u|=D[1]; } return u; }
+  function go(){
+    if (count>=limit) return;
+    let br=-1, bc=-1, bu=0, best=10;
+    for (let r=0;r<9;r++) for (let c=0;c<9;c++) if(!g[r][c]){
+      const u=used(r,c); let k=0; for(let v=1;v<=9;v++) if(!(u&(1<<v))) k++;
+      if (k<best){ best=k; br=r; bc=c; bu=u; if(!k) return; }
+    }
+    if (br<0){ count++; if(!first) first=g.map(r=>r.slice()); return; }
+    let cand=[]; for(let v=1;v<=9;v++) if(!(bu&(1<<v))) cand.push(v);
+    if (randomize) shuffle(cand);
+    for (const v of cand){
+      const m=1<<v, b=box(br,bc), d1=diag&&onD1(br,bc), d2=diag&&onD2(br,bc);
+      g[br][bc]=v; R[br]|=m; C[bc]|=m; B[b]|=m; if(d1) D[0]|=m; if(d2) D[1]|=m;
+      go();
+      g[br][bc]=0; R[br]&=~m; C[bc]&=~m; B[b]&=~m; if(d1) D[0]&=~m; if(d2) D[1]&=~m;
+      if (count>=limit) return;
+    }
+  }
+  go();
+  return {count, sol:first};
+}
+
+function generate(lv){
+  const L=LEVELS[lv];
+  const sol=solve(empty(),L.diag,1,true).sol;
+  const puz=sol.map(r=>r.slice());
+  let clues=81;
+  // remove cells in symmetric pairs while the solution stays unique
+  const order=shuffle([...Array(41).keys()]);
+  for (const i of order){
+    if (clues<=L.clues) break;
+    const r=Math.floor(i/9), c=i%9, r2=8-r, c2=8-c, pair=(r!==r2||c!==c2);
+    const a=puz[r][c], b=puz[r2][c2];
+    puz[r][c]=0; puz[r2][c2]=0;
+    if (solve(puz,L.diag,2,false).count===1) clues-= pair?2:1;
+    else { puz[r][c]=a; puz[r2][c2]=b; }
+  }
+  // second pass: single cells, to reach the target on hard boards
+  for (const i of shuffle([...Array(81).keys()])){
+    if (clues<=L.clues) break;
+    const r=Math.floor(i/9), c=i%9; if (!puz[r][c]) continue;
+    const a=puz[r][c]; puz[r][c]=0;
+    if (solve(puz,L.diag,2,false).count===1) clues--; else puz[r][c]=a;
+  }
+  return {level:lv, diag:L.diag, givens:puz, sol, vals:empty(), notes:emptyNotes(), wrong:[], hinted:[], flagged:[]};
+}
+
+// ---------- state ----------
+let B=null;                 // current board
+let boards=[], cur=0, sel=null, mode=null, undoStack=[];
+const MAXB=1000;
+const val=(r,c)=>B.givens[r][c]||B.vals[r][c];
+
+// ---------- board view ----------
+const grid=document.getElementById('grid'); let cells=[];
+function build(){
+  grid.innerHTML=''; cells=[];
+  for (let r=0;r<N;r++){ cells.push([]); for (let c=0;c<N;c++){
+    const d=document.createElement('div'); d.className='cell';
+    if (c===2||c===5) d.classList.add('c3'); if (r===2||r===5) d.classList.add('r3');
+    if (B.diag && (onD1(r,c)||onD2(r,c))) d.classList.add('dg');
+    if (B.givens[r][c]) d.classList.add('given');
+    d.innerHTML='<span class="v"></span><span class="ic"></span><div class="notes nr"></div><div class="notes ny"></div><div class="notes ng"></div>';
+    d.addEventListener('click',()=>{ sel = (sel && sel[0]===r && sel[1]===c) ? null : [r,c]; render(); });
+    grid.appendChild(d); cells[r].push(d);
+  }}
+}
+
+function conflicts(){
+  const err=empty().map(r=>r.map(()=>false));
+  const groups=[];
+  for (let i=0;i<9;i++){
+    groups.push([...Array(9).keys()].map(k=>[i,k]));
+    groups.push([...Array(9).keys()].map(k=>[k,i]));
+    groups.push([...Array(9).keys()].map(k=>[Math.floor(i/3)*3+Math.floor(k/3),(i%3)*3+k%3]));
+  }
+  if (B.diag){ groups.push([...Array(9).keys()].map(k=>[k,k])); groups.push([...Array(9).keys()].map(k=>[k,8-k])); }
+  for (const g of groups){
+    const seen={};
+    for (const [r,c] of g){ const v=val(r,c); if(!v) continue; (seen[v] ||= []).push([r,c]); }
+    for (const v in seen) if (seen[v].length>1) seen[v].forEach(([r,c])=>err[r][c]=true);
+  }
+  return err;
+}
+
+function render(){
+  const err=conflicts();
+  const sv = sel ? val(sel[0],sel[1]) : 0;
+  let full=true, anyErr=false; const counts=Array(10).fill(0);
+  for (let r=0;r<N;r++) for (let c=0;c<N;c++){
+    const d=cells[r][c], v=val(r,c), k=r+','+c;
+    if (v) counts[v]++;
+    d.querySelector('.v').textContent=v||'';
+    const isSel = !!sel && sel[0]===r && sel[1]===c;
+    const inArea = !!sel && !isSel && (sel[0]===r || sel[1]===c || box(sel[0],sel[1])===box(r,c));
+    d.classList.toggle('sel',isSel);
+    d.classList.toggle('area',inArea);
+    d.classList.toggle('same',!isSel && !!sv && v===sv);
+    d.classList.toggle('err',err[r][c] && !B.givens[r][c]);
+    const isWrong=!!B.vals[r][c] && B.wrong.includes(k);
+    d.classList.toggle('wrong',isWrong);
+    d.querySelector('.ic').innerHTML=((B.hinted.includes(k)||B.flagged.includes(k))?'<span class="bulb">💡</span>':'')+(isWrong?'<span class="x">✕</span>':'');
+    const n=B.notes[r][c], hide=!!v;
+    d.querySelector('.nr').textContent=hide?'':n.r.join('');
+    d.querySelector('.ny').textContent=hide?'':n.y.join('');
+    d.querySelector('.ng').textContent=hide?'':n.g.join('');
+    if(!v) full=false; if(err[r][c]) anyErr=true;
+  }
+  const win=full && !anyErr;
+  document.getElementById('done').classList.toggle('show',win);
+  const msg=document.getElementById('msg'); msg.style.color='';
+  msg.textContent = win ? 'כל הכבוד! הפתרון נכון 🎉' : '';
+  updatePad(counts); updateHist(); updateUndo();
+  save();
+}
+
+// ---------- input ----------
+const pad=document.getElementById('pad');
+for (let n=1;n<=N;n++){ const b=document.createElement('button'); b.textContent=n; b.onclick=()=>setVal(n); pad.appendChild(b); }
+function updatePad(counts){
+  const arr = (mode && sel) ? B.notes[sel[0]][sel[1]][mode] : [];
+  [...pad.children].forEach((b,i)=>{ b.classList.toggle('on',arr.includes(i+1)); b.classList.toggle('full',!mode && counts[i+1]>=9); });
+}
+const locked=(r,c)=>!!B.givens[r][c] || B.hinted.includes(r+','+c);
+
+function setVal(n){
+  if (!sel) return;
+  const [r,c]=sel; if (locked(r,c)) return;
+  if (mode && n){
+    const arr=B.notes[r][c][mode], i=arr.indexOf(n);
+    if (i>=0) arr.splice(i,1); else { arr.push(n); arr.sort(); }
+  } else if (!n && !B.vals[r][c]) {
+    B.notes[r][c]={r:[],y:[],g:[]};
+  } else {
+    if (B.vals[r][c]!==n) B.wrong=B.wrong.filter(k=>k!==r+','+c);
+    B.vals[r][c]=n;
+  }
+  render();
+}
+function setMode(m){
+  mode = (mode===m) ? null : m;
+  ['R','Y','G'].forEach(x=>document.getElementById('m'+x).classList.toggle('on',mode===x.toLowerCase()));
+  pad.className='pad W'+(mode?' note-'+mode:'');
+  render();
+}
+document.getElementById('mR').onclick=()=>setMode('r');
+document.getElementById('mY').onclick=()=>setMode('y');
+document.getElementById('mG').onclick=()=>setMode('g');
+
+// ---------- erase / reset / undo ----------
+const clone=o=>JSON.parse(JSON.stringify(o));
+function pushUndo(){ undoStack.push({vals:clone(B.vals),notes:clone(B.notes)}); if (undoStack.length>50) undoStack.shift(); }
+function updateUndo(){ document.getElementById('undo').disabled=!undoStack.length; }
+function restoreHinted(){ B.hinted.forEach(k=>{ const [r,c]=k.split(',').map(Number); B.vals[r][c]=B.sol[r][c]; }); }
+function eraseCell(){
+  if (!sel) return; const [r,c]=sel; if (locked(r,c)) return;
+  const n=B.notes[r][c];
+  if (B.vals[r][c] || n.r.length || n.y.length || n.g.length) pushUndo();
+  setVal(0);
+}
+document.getElementById('erase').onclick=eraseCell;
+document.getElementById('reset').onclick=()=>{ pushUndo(); B.vals=empty(); B.notes=emptyNotes(); B.wrong=[]; restoreHinted(); render(); };
+document.getElementById('undo').onclick=()=>{ const u=undoStack.pop(); if(!u) return; B.vals=u.vals; B.notes=u.notes; restoreHinted(); render(); };
+
+// ---------- hint ----------
+document.getElementById('hint').onclick=()=>{
+  const bad=[], blank=[];
+  for (let r=0;r<N;r++) for (let c=0;c<N;c++){
+    if (B.givens[r][c]) continue;
+    if (!B.vals[r][c]) blank.push([r,c]); else if (B.vals[r][c]!==B.sol[r][c]) bad.push([r,c]);
+  }
+  const unmarked=bad.filter(([r,c])=>!B.wrong.includes(r+','+c));
+  if (unmarked.length){
+    const [r,c]=unmarked[rnd(unmarked.length)], k=r+','+c;
+    B.wrong.push(k); if (!B.flagged.includes(k)) B.flagged.push(k); sel=[r,c];
+  } else if (bad.length){
+    const msg=document.getElementById('msg'); msg.textContent='יש ספרות שגויות מסומנות ב-✕ – תקנו אותן קודם'; msg.style.color='var(--err)'; return;
+  } else if (blank.length){
+    const [r,c]=blank[rnd(blank.length)];
+    B.vals[r][c]=B.sol[r][c]; B.hinted.push(r+','+c); B.notes[r][c]={r:[],y:[],g:[]}; sel=[r,c];
+  }
+  render();
+};
+
+// ---------- boards & history ----------
+function setLevel(l){ document.querySelectorAll('.levels button').forEach(b=>b.classList.toggle('on',b.dataset.l===l)); }
+function show(){ setLevel(B.level); sel=null; undoStack=[]; build(); render(); }
+function newGame(l){
+  const msg=document.getElementById('msg'); msg.style.color=''; msg.textContent='יוצר לוח...';
+  setTimeout(()=>{
+    B=generate(l); boards.push(B); if (boards.length>MAXB) boards.shift(); cur=boards.length-1; show();
+  },20);
+}
+document.querySelectorAll('.levels button').forEach(b=>b.onclick=()=>newGame(b.dataset.l));
+function updateHist(){
+  document.getElementById('prev').disabled=cur<=0;
+  document.getElementById('next').disabled=cur>=boards.length-1;
+  document.getElementById('pos').textContent='לוח '+(cur+1)+' מתוך '+boards.length;
+}
+document.getElementById('prev').onclick=()=>{ if(cur>0){ cur--; B=boards[cur]; show(); } };
+document.getElementById('next').onclick=()=>{ if(cur<boards.length-1){ cur++; B=boards[cur]; show(); } };
+
+function save(){
+  for (let k=0;k<60;k++){
+    try { localStorage.setItem('sudoku9v1',JSON.stringify({boards,cur})); break; }
+    catch(e){ if (boards.length<=1 || cur===0) break; const d=Math.min(cur,Math.max(1,Math.floor(boards.length/10))); boards.splice(0,d); cur-=d; }
+  }
+}
+
+document.addEventListener('keydown',e=>{
+  if (e.key>='1'&&e.key<='9') setVal(+e.key);
+  else if (e.key==='Backspace'||e.key==='Delete'||e.key==='0') eraseCell();
+  else if (sel && e.key.startsWith('Arrow')){
+    const [r,c]=sel, d={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[e.key];
+    sel=[Math.min(8,Math.max(0,r+d[0])),Math.min(8,Math.max(0,c+d[1]))]; render(); e.preventDefault();
+  }
+});
+
+// ---------- double-tap to confirm (hint / clear all) ----------
+function disarmAll(){ document.querySelectorAll('.tools button.armed').forEach(b=>{ b.classList.remove('armed'); clearTimeout(b._t); }); }
+function needDouble(id){
+  const b=document.getElementById(id), act=b.onclick;
+  b.onclick=(e)=>{
+    if (b.classList.contains('armed')) { disarmAll(); act(e); }
+    else { disarmAll(); b.classList.add('armed'); b._t=setTimeout(()=>b.classList.remove('armed'),10000); }
+  };
+}
+needDouble('hint'); needDouble('reset');
+document.addEventListener('click',e=>{ if (!e.target.closest('.tools button.armed')) disarmAll(); },true);
+
+// ---------- start ----------
+try { const s=JSON.parse(localStorage.getItem('sudoku9v1')); if (s && s.boards && s.boards.length){ boards=s.boards; cur=Math.min(s.cur||0,boards.length-1); } } catch(e) {}
+if (!boards.length){ boards=[generate('easy')]; cur=0; }
+B=boards[cur]; show();
+</script>
+</body>
+</html>
