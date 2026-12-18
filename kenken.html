@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>סודוקו חשבוני</title>
+<style>
+  :root { --yel:#8e44ad; --ink:#1f3a6b; --thin:#9fb3d1; --bg:#f4f1ea; --cell:#fffdf8; --sel:#ffe9a8; --err:#d62828; --ok:#2a9d4b; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font-family:"Segoe UI",Arial,sans-serif; background:var(--bg); color:var(--ink);
+         display:flex; flex-direction:column; align-items:center; padding:16px 12px 32px; }
+  h1 { margin:4px 0 14px; font-size:1.6rem; }
+  .sub { margin:0 0 14px; font-size:.9rem; opacity:.75; text-align:center; }
+  .wrap { position:relative; width:min(92vw,440px); }
+  .grid { direction:ltr; display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); grid-template-rows:repeat(6,minmax(0,1fr)); width:100%; aspect-ratio:1;
+          border:3px solid var(--ink); background:var(--cell); user-select:none; }
+  .cell { position:relative; display:flex; align-items:center; justify-content:center;
+          font-size:clamp(1.4rem,7vw,2.2rem); font-weight:600; cursor:pointer;
+          border:1px solid var(--thin); background:var(--cell); transition:background .1s;
+          min-width:0; min-height:0; overflow:hidden; line-height:1; }
+  .cell .v { line-height:1; }
+  .notes { position:absolute; left:0; right:0; display:flex; justify-content:center; gap:1px;
+           font-size:clamp(.55rem,2.6vw,.8rem); font-weight:700; line-height:1; pointer-events:none; direction:ltr; }
+  .notes.nr { top:41%; transform:translateY(-50%); color:var(--err); }
+  .notes.ng { top:87%; transform:translateY(-50%); color:var(--ok); }
+  .notes.ny { top:64%; transform:translateY(-50%); color:var(--yel); }
+  .cell.sel { background:var(--sel); }
+  .cell.err .v { color:var(--err); }
+  .cell.wrong .v { color:var(--err); }
+  .cell .ic { position:absolute; top:2px; right:3px; display:flex; gap:1px; align-items:center; line-height:1; pointer-events:none; }
+  .cell .ic .bulb { font-size:clamp(.75rem,3.2vw,.95rem); }
+  .cell .ic .x { font-size:clamp(.7rem,3vw,.95rem); font-weight:900; color:var(--err); }
+  .cell .lbl { position:absolute; top:2px; left:4px; line-height:1; font-size:clamp(.8rem,3.7vw,1.1rem); font-weight:700; color:#333; }
+  .bt { border-top:3px solid var(--ink) !important; }
+  .bb { border-bottom:3px solid var(--ink) !important; }
+  .bl { border-left:3px solid var(--ink) !important; }
+  .br { border-right:3px solid var(--ink) !important; }
+  .done { position:absolute; inset:0; display:none; align-items:center; justify-content:center; pointer-events:none; }
+  .done.show { display:flex; }
+  .done span { font-size:min(55vw,240px); color:var(--ok); font-weight:900; text-shadow:0 2px 12px rgba(255,255,255,.9);
+               animation:pop .4s ease-out; }
+  @keyframes pop { from { transform:scale(.3); opacity:0 } to { transform:scale(1); opacity:1 } }
+  .pad { direction:ltr; display:grid; grid-template-columns:repeat(6,1fr); gap:8px; width:min(92vw,440px); margin-top:8px; }
+  .pad button, .tools button { font-size:1.5rem; font-weight:700; padding:12px 0; border:none; border-radius:10px;
+          background:var(--ink); color:#fff; cursor:pointer; }
+  .pad button:active, .tools button:active { transform:scale(.95); }
+  .marks { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; width:min(92vw,440px); margin-top:16px; }
+  .marks button { font-size:1.6rem; font-weight:900; padding:6px 0; border-radius:10px; cursor:pointer;
+                  background:#fff; border:3px solid currentColor; }
+  .marks #mR { color:var(--err); } .marks #mG { color:var(--ok); } .marks #mY { color:var(--yel); }
+  .marks button.on { color:#fff !important; }
+  .marks #mR.on { background:var(--err); border-color:var(--err); }
+  .marks #mG.on { background:var(--ok); border-color:var(--ok); }
+  .marks #mY.on { background:var(--yel); border-color:var(--yel); }
+  .pad button { border:3px solid var(--ink) !important; }
+  .pad.note-r { --nc:var(--err); } .pad.note-g { --nc:var(--ok); } .pad.note-y { --nc:var(--yel); }
+  .pad[class*="note-"] button { background:#fff; color:var(--nc); border-color:var(--nc) !important; }
+  .pad[class*="note-"] button.on { background:var(--nc); color:#fff; }
+  .levels { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; width:min(92vw,440px); margin-top:8px; }
+  .levels button { font-size:1rem; font-weight:700; padding:8px 0; border-radius:10px; cursor:pointer;
+                   background:#fff; color:var(--ink); border:2px solid var(--ink); }
+  .levels button.on { background:var(--ink); color:#fff; }
+  .hist { display:grid; grid-template-columns:1fr auto 1fr; gap:8px; align-items:center; width:min(92vw,440px); margin-top:8px; }
+  .hist button { font-size:1rem; font-weight:700; padding:8px 0; border-radius:10px; cursor:pointer;
+                 background:#fff; color:var(--ink); border:2px solid var(--ink); }
+  .hist button:disabled { opacity:.35; cursor:default; }
+  .hist span { font-size:.85rem; font-weight:700; min-width:5.5em; text-align:center; }
+  .lvlcap { width:min(92vw,440px); margin-top:14px; font-size:.85rem; font-weight:700; text-align:center; }
+  .tools { display:grid; grid-template-columns:1fr 1fr 1fr 3.2rem; gap:8px; width:min(92vw,440px); margin-top:8px; }
+  .tools button { font-size:1rem; background:#6b7f9e; }
+  .tools #undo { padding:0; display:flex; align-items:center; justify-content:center; }
+  .tools #undo:disabled { opacity:.35; cursor:default; transform:none; }
+  .tools button.new { grid-column:1 / -1; background:var(--ok); }
+  .msg { margin-top:12px; min-height:1.4em; font-weight:700; color:var(--ok); }
+  details { width:min(92vw,440px); margin-top:14px; font-size:.9rem; line-height:1.5; }
+  summary { cursor:pointer; font-weight:700; }
+  .tools button { position:relative; overflow:hidden; }
+  .tools button.armed { background:#e67e22 !important; box-shadow:0 0 0 3px #f5b041; animation:pulse .6s ease-in-out infinite alternate; }
+  .tools button.armed::after { content:''; position:absolute; right:0; bottom:0; height:4px; width:100%; background:rgba(255,255,255,.9); animation:drain 10s linear forwards; }
+  @keyframes drain { from { width:100% } to { width:0 } }
+  @keyframes pulse { from { filter:brightness(1) } to { filter:brightness(1.2) } }
+</style>
+</head>
+<body>
+<h1>סודוקו חשבוני</h1>
+
+<div class="wrap">
+  <div class="grid" id="grid"></div>
+  <div class="done" id="done"><span>✓</span></div>
+</div>
+
+<div class="marks">
+  <button id="mR" title="ניחוש אדום">?</button>
+  <button id="mY" title="ניחוש סגול">?</button>
+  <button id="mG" title="ניחוש ירוק">?</button>
+</div>
+<div class="pad" id="pad"></div>
+<div class="tools">
+  <button id="erase">מחק משבצת</button>
+  <button id="reset">נקה הכול</button>
+  <button id="hint">💡 רמז</button>
+  <button id="undo" title="בטל מחיקה" aria-label="בטל מחיקה"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"/></svg></button>
+</div>
+<div class="levels">
+  <button data-l="easy">🎲 לוח חדש<br>קל</button>
+  <button data-l="medium">🎲 לוח חדש<br>בינוני</button>
+  <button data-l="hard">🎲 לוח חדש<br>קשה</button>
+</div>
+<div class="hist">
+  <button id="prev">→ לוח קודם</button>
+  <span id="pos"></span>
+  <button id="next">לוח הבא ←</button>
+</div>
+<div class="msg" id="msg"></div>
+
+<details>
+  <summary>חוקי המשחק</summary>
+  <p>יש למלא בכל משבצת ספרה אחת מ-1 עד 6. כמו בסודוקו, בכל שורה ובכל טור חייבות להופיע כל הספרות.</p>
+  <p>הלוח מחולק לאזורים בקווים מודגשים. בכל אזור מופיעה פעולת חשבון ומספר שאמור להיות התוצאה של אותו אזור: ב-+ סכום הספרות, ב-× המכפלה.</p>
+  <p>כפתורי ה-? (אדום, סגול וירוק) מיועדים לניחושי ביניים: בוחרים צבע, ואז לחיצה על ספרה כותבת אותה בקטן במשבצת (אדום למעלה, סגול באמצע, ירוק למטה). לחיצה נוספת על אותה ספרה מוחקת אותה. ניחושים לא נבדקים.</p>
+  <p>חיסור וחילוק מופיעים רק באזור של שתי משבצות, ואין חשיבות לסדר המספרים. אזור של משבצת אחת – הספרה הרשומה בו היא התשובה.</p>
+</details>
+
+<script>
+const N = 6;
+const SYM = {'+':'+','*':'×','-':'−','/':'÷','=':''};
+// The original puzzle from the newspaper: [op, target, cells]
+const ORIGINAL = [
+  ['-',5,[[0,0],[1,0]]], ['/',2,[[0,1],[1,1]]], ['-',2,[[0,2],[0,3]]], ['-',3,[[0,4],[0,5]]],
+  ['*',4,[[1,2],[2,2],[2,3]]], ['+',14,[[1,3],[1,4],[2,4]]], ['+',9,[[1,5],[2,5]]],
+  ['+',14,[[2,0],[2,1],[3,1]]], ['=',4,[[3,0]]], ['-',5,[[3,2],[3,3]]], ['-',2,[[3,4],[4,4]]],
+  ['/',3,[[3,5],[4,5]]], ['+',10,[[4,0],[4,1],[5,0]]], ['+',10,[[4,2],[5,1],[5,2]]],
+  ['=',4,[[4,3]]], ['/',3,[[5,3],[5,4]]], ['=',3,[[5,5]]],
+];
+
+let CAGES, cageOf, vals, notes, sel = null, mode = null, level = 'medium';
+const emptyNotes = () => Array.from({length:N},()=>Array.from({length:N},()=>({r:[],y:[],g:[]})));
+// size distribution [p1,p2,p3] cumulative, max single cells, chance a 2-cell cage uses −/÷
+const LEVELS = {
+  easy:   { cum:[0.16,0.80,1.00], singles:5, subdiv:0.85, minNodes:0 },
+  medium: { cum:[0.07,0.55,0.90], singles:3, subdiv:0.70, minNodes:0 },
+  hard:   { cum:[0.02,0.30,0.75], singles:1, subdiv:0.45, minNodes:400 },
+};
+const empty = () => Array.from({length:N},()=>Array(N).fill(0));
+
+// ---------- generator ----------
+const rnd = n => Math.floor(Math.random()*n);
+const shuffle = a => { for (let i=a.length-1;i>0;i--){ const j=rnd(i+1); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+
+function randomLatin(){
+  const p = shuffle([1,2,3,4,5,6]);
+  let g = Array.from({length:N},(_,r)=>Array.from({length:N},(_,c)=>p[(r+c)%N]));
+  g = shuffle(g);
+  const cols = shuffle([0,1,2,3,4,5]);
+  g = g.map(row=>cols.map(c=>row[c]));
+  // random row/col swaps for more variety
+  for (let k=0;k<20;k++){ const a=rnd(N), b=rnd(N); [g[a],g[b]]=[g[b],g[a]]; const x=rnd(N), y=rnd(N); g.forEach(row=>{[row[x],row[y]]=[row[y],row[x]];}); }
+  return g;
+}
+
+function randomCages(sol,L){
+  const owner = empty().map(r=>r.map(()=>-1));
+  const order = shuffle([...Array(N*N).keys()]);
+  const groups = [];
+  for (const idx of order){
+    const r0=Math.floor(idx/N), c0=idx%N;
+    if (owner[r0][c0]!==-1) continue;
+    const x=Math.random(), size = x<L.cum[0]?1 : x<L.cum[1]?2 : x<L.cum[2]?3 : 4;
+    const g=[[r0,c0]]; owner[r0][c0]=groups.length;
+    while (g.length<size){
+      const opts=[];
+      g.forEach(([r,c])=>[[1,0],[-1,0],[0,1],[0,-1]].forEach(([dr,dc])=>{
+        const rr=r+dr, cc=c+dc;
+        if (rr>=0&&rr<N&&cc>=0&&cc<N&&owner[rr][cc]===-1) opts.push([rr,cc]);
+      }));
+      if (!opts.length) break;
+      const [rr,cc]=opts[rnd(opts.length)]; owner[rr][cc]=groups.length; g.push([rr,cc]);
+    }
+    groups.push(g);
+  }
+  return groups.map(g=>{
+    g.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+    const xs=g.map(([r,c])=>sol[r][c]);
+    if (g.length===1) return ['=',xs[0],g];
+    if (g.length===2){
+      const hi=Math.max(...xs), lo=Math.min(...xs), y=Math.random();
+      if (y<L.subdiv) return (hi%lo===0 && Math.random()<0.6) ? ['/',hi/lo,g] : ['-',hi-lo,g];
+      return Math.random()<0.5 ? ['+',hi+lo,g] : ['*',hi*lo,g];
+    }
+    return Math.random()<0.55 ? ['+',xs.reduce((a,b)=>a+b,0),g] : ['*',xs.reduce((a,b)=>a*b,1),g];
+  });
+}
+
+// counts solutions (stops at 2); returns -1 if search too long
+function countSolutions(cages){
+  const own = empty().map(r=>r.map(()=>-1));
+  cages.forEach((c,i)=>c[2].forEach(([r,k])=>own[r][k]=i));
+  const g = empty(), rowU=empty().map(()=>Array(7).fill(false)), colU=empty().map(()=>Array(7).fill(false));
+  let count=0, nodes=0, first=null;
+  function okCage(i){
+    const [op,t,cs]=cages[i]; const xs=cs.map(([r,c])=>g[r][c]); const full=xs.every(x=>x);
+    const f=xs.filter(x=>x);
+    if (op==='+'){ const s=f.reduce((a,b)=>a+b,0); return full? s===t : s<t; }
+    if (op==='*'){ const p=f.reduce((a,b)=>a*b,1); return full? p===t : t%p===0; }
+    if (!full) return true;
+    if (op==='=') return xs[0]===t;
+    const hi=Math.max(...xs), lo=Math.min(...xs);
+    return op==='-' ? hi-lo===t : hi===lo*t;
+  }
+  function go(i){
+    if (count>=2 || nodes>300000) return;
+    if (i===N*N){ count++; if (count===1) first=g.map(r=>r.slice()); return; }
+    const r=Math.floor(i/N), c=i%N;
+    for (let v=1;v<=N;v++){
+      if (rowU[r][v]||colU[c][v]) continue;
+      nodes++;
+      g[r][c]=v; rowU[r][v]=colU[c][v]=true;
+      if (okCage(own[r][c])) go(i+1);
+      g[r][c]=0; rowU[r][v]=colU[c][v]=false;
+    }
+  }
+  go(0);
+  return { count: nodes>300000 ? -1 : count, nodes, sol: first };
+}
+
+function generate(lv){
+  const L=LEVELS[lv||level];
+  for (let tries=0; tries<400; tries++){
+    const sol=randomLatin(), cages=randomCages(sol,L);
+    const singles=cages.filter(c=>c[0]==='=').length;
+    if (singles>L.singles || (lv==='easy'&&singles<2)) continue;
+    const res=countSolutions(cages);
+    if (res.count===1 && res.nodes>=L.minNodes) return cages;
+  }
+  return ORIGINAL;
+}
+
+// ---------- board ----------
+const grid = document.getElementById('grid');
+let cells = [];
+
+function build(){
+  cageOf = empty().map(r=>r.map(()=>-1));
+  CAGES.forEach((c,i)=>c[2].forEach(([r,k])=>cageOf[r][k]=i));
+  grid.innerHTML=''; cells=[];
+  for (let r=0;r<N;r++){ cells.push([]); for (let c=0;c<N;c++){
+    const d=document.createElement('div'); d.className='cell';
+    const id=cageOf[r][c];
+    if (r===0 || cageOf[r-1][c]!==id) d.classList.add('bt');
+    if (r===N-1 || cageOf[r+1][c]!==id) d.classList.add('bb');
+    if (c===0 || cageOf[r][c-1]!==id) d.classList.add('bl');
+    if (c===N-1 || cageOf[r][c+1]!==id) d.classList.add('br');
+    const cg=CAGES[id];
+    if (cg[2][0][0]===r && cg[2][0][1]===c){
+      const l=document.createElement('span'); l.className='lbl'; l.textContent=cg[1]+SYM[cg[0]]; d.appendChild(l);
+    }
+    const v=document.createElement('span'); v.className='v'; d.appendChild(v);
+    const ic=document.createElement('span'); ic.className='ic'; d.appendChild(ic);
+    const nr=document.createElement('div'); nr.className='notes nr'; d.appendChild(nr);
+    const ng=document.createElement('div'); ng.className='notes ng'; d.appendChild(ng);
+    const ny=document.createElement('div'); ny.className='notes ny'; d.appendChild(ny);
+    d.addEventListener('click',()=>{ sel=[r,c]; render(); });
+    grid.appendChild(d); cells[r].push(d);
+  }}
+}
+
+function cageOK(cg){
+  const xs=cg[2].map(([r,c])=>vals[r][c]);
+  if (xs.some(x=>!x)) return true;
+  const [op,t]=cg;
+  if (op==='=') return xs[0]===t;
+  if (op==='+') return xs.reduce((a,b)=>a+b,0)===t;
+  if (op==='*') return xs.reduce((a,b)=>a*b,1)===t;
+  const hi=Math.max(...xs), lo=Math.min(...xs);
+  return op==='-' ? hi-lo===t : hi===lo*t;
+}
+
+function render(){
+  const err=empty().map(r=>r.map(()=>false));
+  for (let r=0;r<N;r++) for (let c=0;c<N;c++){
+    const v=vals[r][c]; if(!v) continue;
+    for (let k=0;k<N;k++){
+      if (k!==c && vals[r][k]===v) err[r][c]=true;
+      if (k!==r && vals[k][c]===v) err[r][c]=true;
+    }
+  }
+  CAGES.forEach(cg=>{ if(!cageOK(cg)) cg[2].forEach(([r,c])=>err[r][c]=true); });
+  let full=true, anyErr=false;
+  for (let r=0;r<N;r++) for (let c=0;c<N;c++){
+    const d=cells[r][c];
+    d.querySelector('.v').textContent=vals[r][c]||'';
+    const n=notes[r][c], hide=!!vals[r][c];
+    d.querySelector('.nr').textContent= hide?'':n.r.join('');
+    d.querySelector('.ng').textContent= hide?'':n.g.join('');
+    d.querySelector('.ny').textContent= hide?'':(n.y||[]).join('');
+    d.classList.toggle('err',err[r][c]);
+    const k=r+','+c, isWrong=!!vals[r][c] && wrong.includes(k);
+    d.classList.toggle('wrong',isWrong);
+    d.querySelector('.ic').innerHTML = ((hinted.includes(k)||flagged.includes(k))?'<span class="bulb">💡</span>':'') + (isWrong?'<span class="x">✕</span>':'');
+    d.classList.toggle('sel',!!sel && sel[0]===r && sel[1]===c);
+    if(!vals[r][c]) full=false;
+    if(err[r][c]) anyErr=true;
+  }
+  const win=full && !anyErr;
+  document.getElementById('done').classList.toggle('show',win);
+  document.getElementById('msg').style.color='';
+  document.getElementById('msg').textContent = win ? 'כל הכבוד! הפתרון נכון 🎉' : '';
+  updatePad();
+  saveCur(); updateHist(); updateUndo();
+  // if storage is full, drop the oldest boards until it fits
+  for (let k=0;k<50;k++){
+    try { localStorage.setItem('kenken6v3',JSON.stringify({boards,cur})); break; }
+    catch(e){ if (boards.length<=1) break; const d=Math.max(1,Math.floor(boards.length/10)); boards.splice(0,Math.min(d,cur)); cur-=Math.min(d,cur); if(!cur&&boards.length>1&&d>0&&k>40) break; }
+  }
+}
+
+function setVal(n){
+  if(!sel) return;
+  if (hinted.includes(sel[0]+','+sel[1])) return;   // revealed by a hint: locked
+  const [r,c]=sel;
+  if (mode && n){
+    const arr=(notes[r][c][mode] ||= []), i=arr.indexOf(n);
+    if (i>=0) arr.splice(i,1); else { arr.push(n); arr.sort(); }
+  } else if (!n && !vals[r][c]) {
+    notes[r][c]={r:[],y:[],g:[]};           // erase on empty cell clears the guesses
+  } else { if (vals[r][c]!==n) wrong=wrong.filter(k=>k!==r+','+c); vals[r][c]=n; }
+  render();
+}
+function setMode(m){
+  mode = (mode===m) ? null : m;
+  document.getElementById('mR').classList.toggle('on',mode==='r');
+  document.getElementById('mG').classList.toggle('on',mode==='g');
+  document.getElementById('mY').classList.toggle('on',mode==='y');
+  pad.className='pad'+(mode?' note-'+mode:'');
+  updatePad();
+}
+function updatePad(){
+  const arr = (mode && sel) ? (notes[sel[0]][sel[1]][mode]||[]) : [];
+  [...pad.children].forEach((b,i)=>b.classList.toggle('on',arr.includes(i+1)));
+}
+function setLevel(l){
+  level=l;
+  document.querySelectorAll('.levels button').forEach(b=>b.classList.toggle('on',b.dataset.l===l));
+}
+
+// ---------- controls ----------
+const pad=document.getElementById('pad');
+for (let n=1;n<=N;n++){ const b=document.createElement('button'); b.textContent=n; b.onclick=()=>setVal(n); pad.appendChild(b); }
+document.getElementById('mR').onclick=()=>setMode('r');
+document.getElementById('mG').onclick=()=>setMode('g');
+document.getElementById('mY').onclick=()=>setMode('y');
+document.querySelectorAll('.levels button').forEach(b=>b.onclick=()=>newGame(b.dataset.l));
+// ---------- undo for the erase buttons ----------
+let undoStack = [];
+const clone = o => JSON.parse(JSON.stringify(o));
+function pushUndo(){ undoStack.push({vals:clone(vals),notes:clone(notes)}); if (undoStack.length>50) undoStack.shift(); }
+function updateUndo(){ document.getElementById('undo').disabled = !undoStack.length; }
+function eraseCell(){
+  if (!sel || hinted.includes(sel[0]+','+sel[1])) return;
+  const [r,c]=sel, n=notes[r][c];
+  const has = vals[r][c] || (n.r||[]).length || (n.y||[]).length || (n.g||[]).length;
+  if (has) pushUndo();
+  setVal(0);
+}
+document.getElementById('erase').onclick=eraseCell;
+document.getElementById('reset').onclick=()=>{ pushUndo(); vals=empty(); notes=emptyNotes(); wrong=[]; restoreHinted(); render(); };
+// ---------- hint ----------
+let SOL=null, wrong=[], hinted=[], flagged=[];
+// cells revealed by a hint always keep their digit
+function restoreHinted(){ hinted.forEach(k=>{ const [r,c]=k.split(',').map(Number); if (SOL) vals[r][c]=SOL[r][c]; }); }
+function hint(){
+  if (!SOL) SOL=countSolutions(CAGES).sol;
+  if (!SOL) return;
+  const bad=[], blank=[];
+  for (let r=0;r<N;r++) for (let c=0;c<N;c++){
+    if (!vals[r][c]) blank.push([r,c]);
+    else if (vals[r][c]!==SOL[r][c]) bad.push([r,c]);
+  }
+  const unmarked=bad.filter(([r,c])=>!wrong.includes(r+','+c));
+  const msg=document.getElementById('msg');
+  if (unmarked.length){
+    const [r,c]=unmarked[rnd(unmarked.length)]; wrong.push(r+','+c); if (!flagged.includes(r+','+c)) flagged.push(r+','+c); sel=[r,c];
+  } else if (bad.length){
+    msg.textContent='יש ספרות שגויות מסומנות ב-✕ – תקנו אותן קודם'; msg.style.color='var(--err)'; return;
+  } else if (blank.length){
+    const [r,c]=blank[rnd(blank.length)]; vals[r][c]=SOL[r][c]; hinted.push(r+','+c); notes[r][c]={r:[],y:[],g:[]}; sel=[r,c];
+  }
+  render();
+}
+document.getElementById('hint').onclick=hint;
+document.getElementById('undo').onclick=()=>{
+  const u=undoStack.pop(); if (!u) return;
+  vals=u.vals; notes=u.notes; restoreHinted(); render();
+};
+function newGame(l){
+  setLevel(l);
+  const msg=document.getElementById('msg'); msg.textContent='יוצר לוח...';
+  setTimeout(()=>{
+    saveCur();
+    undoStack=[];
+    boards.push({}); if (boards.length>MAXB) boards.shift(); cur=boards.length-1;
+    CAGES=generate(); vals=empty(); notes=emptyNotes(); SOL=null; wrong=[]; hinted=[]; flagged=[]; sel=null; build(); render();
+  },20);
+};
+// ---------- board history (current + up to 5 back) ----------
+const MAXB = 1000;   // current + up to 999 back
+let boards = [], cur = 0;
+function saveCur(){ boards[cur]={cages:CAGES,vals,notes,level,sol:SOL,wrong,hinted,flagged}; }
+function loadBoard(i){
+  undoStack=[];
+  saveCur(); cur=i; const b=boards[i];
+  CAGES=b.cages; vals=b.vals; notes=b.notes||emptyNotes(); SOL=b.sol||null; wrong=b.wrong||[]; hinted=b.hinted||[]; flagged=b.flagged||[]; setLevel(b.level||'medium');
+  sel=null; build(); render();
+}
+function updateHist(){
+  document.getElementById('prev').disabled = cur<=0;
+  document.getElementById('next').disabled = cur>=boards.length-1;
+  document.getElementById('pos').textContent = 'לוח '+(cur+1)+' מתוך '+boards.length;
+}
+document.getElementById('prev').onclick=()=>{ if(cur>0) loadBoard(cur-1); };
+document.getElementById('next').onclick=()=>{ if(cur<boards.length-1) loadBoard(cur+1); };
+document.addEventListener('keydown',e=>{
+  if (e.key>='1'&&e.key<='6') setVal(+e.key);
+  else if (e.key==='Backspace'||e.key==='Delete'||e.key==='0') eraseCell();
+  else if (sel && e.key.startsWith('Arrow')){
+    const [r,c]=sel, d={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[e.key];
+    sel=[Math.min(N-1,Math.max(0,r+d[0])),Math.min(N-1,Math.max(0,c+d[1]))]; render(); e.preventDefault();
+  }
+});
+
+// ---------- double-tap to confirm (hint / clear all) ----------
+function disarmAll(){ document.querySelectorAll('.tools button.armed').forEach(b=>{ b.classList.remove('armed'); clearTimeout(b._t); }); }
+function needDouble(id){
+  const b=document.getElementById(id), act=b.onclick;
+  b.onclick=(e)=>{
+    if (b.classList.contains('armed')) { disarmAll(); act(e); }
+    else { disarmAll(); b.classList.add('armed'); b._t=setTimeout(()=>b.classList.remove('armed'),10000); }
+  };
+}
+needDouble('hint'); needDouble('reset');
+document.addEventListener('click',e=>{ if (!e.target.closest('.tools button.armed')) disarmAll(); },true);
+
+// ---------- start ----------
+CAGES=null; vals=empty(); notes=emptyNotes();
+try {
+  const h=JSON.parse(localStorage.getItem('kenken6v3'));
+  if (h && h.boards && h.boards.length) { boards=h.boards; cur=Math.min(h.cur||0,boards.length-1); }
+  else { const s=JSON.parse(localStorage.getItem('kenken6v2'));   // older save
+    if (s && s.cages && s.vals) boards=[{cages:s.cages,vals:s.vals,notes:s.notes,level:s.level}]; }
+} catch(e) {}
+if (boards.length){ const b=boards[cur]; CAGES=b.cages; vals=b.vals; notes=b.notes||emptyNotes(); SOL=b.sol||null; wrong=b.wrong||[]; hinted=b.hinted||[]; flagged=b.flagged||[]; if (LEVELS[b.level]) level=b.level; }
+setLevel(level);
+if (!CAGES) CAGES=generate();
+build(); render();
+</script>
+</body>
+</html>

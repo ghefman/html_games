@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>משחקי חשיבה</title>
+<style>
+  :root { --ink:#1f3a6b; --bg:#f4f1ea; --card:#fffdf8; --line:#c3cede; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI",Arial,sans-serif; background:var(--bg); color:var(--ink);
+         display:flex; flex-direction:column; align-items:center; padding:28px 14px 40px; }
+  h1 { margin:0 0 22px; font-size:1.9rem; }
+  .list { width:min(94vw,520px); display:grid; gap:14px; }
+  a.card { display:flex; align-items:center; gap:16px; padding:16px; background:var(--card); border:2px solid var(--ink);
+           border-radius:14px; color:var(--ink); text-decoration:none; transition:transform .1s, box-shadow .1s; }
+  a.card:hover { box-shadow:0 4px 14px rgba(31,58,107,.15); }
+  a.card:active { transform:scale(.98); }
+  .icon { flex:0 0 72px; width:72px; height:72px; direction:ltr; }
+  .t { font-size:1.3rem; font-weight:800; margin-bottom:4px; }
+  .d { font-size:.95rem; line-height:1.4; opacity:.85; }
+</style>
+</head>
+<body>
+<h1>משחקי חשיבה</h1>
+<div class="list">
+
+  <a class="card" href="sudoku.html">
+    <svg class="icon" viewBox="0 0 72 72" aria-hidden="true">
+      <rect x="2" y="2" width="68" height="68" fill="#fffdf8" stroke="#1f3a6b" stroke-width="3"/>
+      <path d="M24.7 2v68M47.3 2v68M2 24.7h68M2 47.3h68" stroke="#1f3a6b" stroke-width="2.5"/>
+      <g font-family="Arial" font-weight="700" font-size="15" fill="#1f3a6b" text-anchor="middle">
+        <text x="13" y="19">5</text><text x="59" y="19">3</text><text x="36" y="42">9</text><text x="13" y="65">7</text><text x="59" y="65" fill="#2f6fd0">1</text>
+      </g>
+    </svg>
+    <div><div class="t">סודוקו</div><div class="d">לוח 9×9 קלאסי ברמות קל, בינוני, קשה ואלכסון.</div></div>
+  </a>
+
+  <a class="card" href="kenken.html">
+    <svg class="icon" viewBox="0 0 72 72" aria-hidden="true">
+      <rect x="2" y="2" width="68" height="68" fill="#fffdf8" stroke="#1f3a6b" stroke-width="3"/>
+      <path d="M36 2v34M2 36h68M36 36v34" stroke="#1f3a6b" stroke-width="3"/>
+      <path d="M19 2v68M53 2v68M2 19h68M2 53h68" stroke="#9fb3d1" stroke-width="1.2"/>
+      <g font-family="Arial" font-weight="700" font-size="10" fill="#333" direction="ltr" text-anchor="start"><text x="5" y="14">12×</text><text x="39" y="14">5−</text><text x="5" y="48">9+</text><text x="39" y="48">3÷</text></g>
+    </svg>
+    <div><div class="t">סודוקו חשבוני</div><div class="d">לוח 6×6 שבו כל אזור מסתכם בתוצאה של פעולת חשבון.</div></div>
+  </a>
+
+  <a class="card" href="nonogram.html">
+    <svg class="icon" viewBox="0 0 72 72" aria-hidden="true">
+      <rect x="2" y="2" width="68" height="68" fill="#fffdf8" stroke="#1f3a6b" stroke-width="3"/>
+      <g fill="#222">
+        <rect x="16" y="9" width="13" height="13"/><rect x="43" y="9" width="13" height="13"/>
+        <rect x="9" y="22" width="54" height="13"/><rect x="16" y="35" width="40" height="13"/><rect x="29" y="48" width="14" height="13"/>
+      </g>
+      <path d="M15.5 2v68M29 2v68M42.5 2v68M56 2v68M2 15.5h68M2 29h68M2 42.5h68M2 56h68" stroke="#c3cede" stroke-width="1"/>
+    </svg>
+    <div><div class="t">שחור ופתור</div><div class="d">צובעים משבצות לפי המספרים בשוליים עד שמתגלה תמונה.</div></div>
+  </a>
+
+</div>
+</body>
+</html>
